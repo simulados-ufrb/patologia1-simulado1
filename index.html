@@ -1,0 +1,272 @@
+html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulado Geral de Patologia - Biointeração III</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;background:#121212;color:#e0e0e0;display:flex;flex-direction:column;align-items:center;padding:20px;min-height:100vh}
+.topbar{width:100%;max-width:800px;display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}
+.deck-info{font-size:12px;color:#888;text-transform:uppercase;letter-spacing:1px}
+.score-box{background:#252525;padding:5px 15px;border-radius:20px;border:1px solid #e67e00;color:#e67e00;font-weight:700}
+.prog-container{width:100%;max-width:800px;height:6px;background:#333;border-radius:3px;margin-bottom:20px;overflow:hidden}
+.prog-bar{height:100%;background:#e67e00;width:0%;transition:width 0.3s ease}
+.card{width:100%;max-width:800px;background:#1e1e1e;border-radius:15px;border:1px solid #333;box-shadow:0 10px 30px rgba(0,0,0,0.5);overflow:hidden;margin-bottom:20px}
+.card-header{background:#252525;padding:15px 20px;border-bottom:1px solid #333;display:flex;justify-content:space-between;align-items:center}
+.tema-label{font-size:11px;font-weight:700;color:#ffa726;text-transform:uppercase}
+.q-num{font-size:12px;color:#666}
+.card-body{padding:25px}
+.q-text{font-size:17px;line-height:1.6;margin-bottom:25px;white-space:pre-wrap}
+.options{display:flex;flex-direction:column;gap:12px}
+.opt{display:flex;align-items:flex-start;gap:15px;background:#2a2a2a;border:1px solid #444;padding:15px;border-radius:10px;cursor:pointer;transition:all 0.2s}
+.opt:hover:not(.disabled){border-color:#e67e00;background:#333}
+.opt.disabled{cursor:default}
+.opt-letter{background:#444;color:#aaa;min-width:28px;height:28px;border-radius:50%;display:flex;justify-content:center;align-items:center;font-weight:700;font-size:12px}
+.opt.correct{background:rgba(46, 125, 50, 0.2);border-color:#2e7d32}
+.opt.correct .opt-letter{background:#2e7d32;color:white}
+.opt.wrong{background:rgba(198, 40, 40, 0.2);border-color:#c62828}
+.opt.wrong .opt-letter{background:#c62828;color:white}
+.opt.dimmed{opacity:0.4}
+.feedback{margin-top:20px;padding:20px;border-radius:10px;display:none;animation:slideIn 0.4s ease-out}
+.feedback.show{display:block}
+.feedback.ok{background:#1b3322;border-left:5px solid #2e7d32}
+.feedback.fail{background:#331b1b;border-left:5px solid #c62828}
+.fb-title{font-weight:700;margin-bottom:10px;font-size:15px}
+.fb-exp{font-size:14px;line-height:1.7;color:#ccc}
+.btn-next{width:100%;max-width:800px;padding:18px;background:#e67e00;color:white;border:none;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer;display:none;transition:background 0.2s;margin-bottom:40px}
+.btn-next:hover{background:#ff9800}
+@keyframes slideIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+#result-screen{text-align:center;width:100%;max-width:800px}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin:20px 0}
+.stat-card{background:#1e1e1e;padding:20px;border-radius:12px;border:1px solid #333}
+.stat-val{font-size:32px;font-weight:800;color:#e67e00}
+.hidden{display:none}
+</style>
+</head>
+<body>
+
+<div id="quiz-container">
+    <div class="topbar">
+        <span class="deck-info">Patologia Geral: Temas 1 a 8</span>
+        <span class="score-box" id="score-display">Acertos: 0</span>
+    </div>
+    <div class="prog-container"><div class="prog-bar" id="prog-bar"></div></div>
+    
+    <div class="card" id="q-card">
+        <div class="card-header">
+            <span class="tema-label" id="tema-tag">Tema</span>
+            <span class="q-num" id="q-counter">Questão 1/x</span>
+        </div>
+        <div class="card-body">
+            <div class="q-text" id="q-text">Carregando questão...</div>
+            <div class="options" id="options-box"></div>
+            <div class="feedback" id="feedback-box">
+                <div class="fb-title" id="fb-status"></div>
+                <div class="fb-exp" id="fb-text"></div>
+            </div>
+        </div>
+    </div>
+    <button class="btn-next" id="btn-next" onclick="handleNext()">Próxima Questão →</button>
+</div>
+
+<div id="result-screen" class="hidden">
+    <h1 style="font-size:36px; color:#e67e00">Simulado Concluído!</h1>
+    <div class="stat-grid">
+        <div class="stat-card"><div class="stat-val" id="res-ok">0</div><div>Acertos</div></div>
+        <div class="stat-card"><div class="stat-val" id="res-total">0</div><div>Questões</div></div>
+    </div>
+    <div class="stat-card" style="margin-bottom:20px">
+        <div style="font-size:14px; color:#888">Aproveitamento</div>
+        <div class="stat-val" id="res-pct">0%</div>
+    </div>
+    <button class="btn-next" style="display:block" onclick="location.reload()">Refazer Simulado</button>
+</div>
+
+<script>
+const L = ['A', 'B', 'C', 'D', 'E'];
+const Q = [
+    // TEMA 1
+    { t: "1 Integralidade e Métodos", q: "A investigação em Patologia Humana pode seguir um modelo de abordagem mais centrado na doença (biomédico) ou considerar também os aspectos sociais, psicológicos e ambientais. Qual o nome deste último modelo?", a: "Biopsicossocial", opts: ["Hospitalocêntrico", "Biopsicossocial", "Etnográfico", "Centrado no Órgão"], exp: "O modelo biopsicossocial é o pilar da integralidade, pois entende que a doença não é apenas um evento biológico, mas sofre influência direta do contexto de vida do paciente." },
+    { t: "1 Integralidade e Métodos", q: "Complete as lacunas: Entre os recursos diagnósticos, os exames _________ analisam alterações visíveis a olho nu, enquanto os exames _________ examinam as células e tecidos em nível microscópico.", a: "macroscópicos / microscópicos", opts: ["histológicos / citológicos", "macroscópicos / microscópicos", "moleculares / sorológicos", "clínicos / laboratoriais"], exp: "A macroscopia lida com a forma e cor de órgãos inteiros; a microscopia (histologia) permite ver as alterações celulares e teciduais detalhadas." },
+    { t: "1 Integralidade e Métodos", q: "Métodos de _________ molecular, como o PCR, auxiliam na detecção de alterações genéticas e agentes infecciosos, enquanto exames _________ detectam a presença de antígenos ou anticorpos específicos.", a: "investigação / imunológicos", opts: ["análise / hematológicos", "investigação / imunológicos", "sequenciamento / físicos", "bioquímica / radiológicos"], exp: "O PCR (Reação em Cadeia da Polimerase) investiga o DNA/RNA; exames imunológicos (como ELISA) buscam a resposta imune (anticorpos)." },
+    { t: "1 Integralidade e Métodos", q: "Considera-se como PRÓDROMO o momento em que:", a: "Os sinais e sintomas são inespecíficos ou oligossintomáticos", opts: ["Ocorre a cura clínica", "A doença está em estágio avançado", "Os sinais e sintomas são inespecíficos ou oligossintomáticos", "Não há presença de agente etiológico"], exp: "Pródromos são os 'avisos' da doença (febre baixa, mal-estar) que precedem os sintomas específicos do período de estado." },
+    { t: "1 Integralidade e Métodos", q: "Paciente sexo masculino, 45 anos, com disúria, cefaleia e azia. No momento da anamnese, as queixas relatadas devem ser consideradas respectivamente como:", a: "Todos os eventos clínicos são considerados como sintomas clínicos", opts: ["Dois primeiros como sinais e o terceiro como sintoma", "Todos fazem parte da condição patognomônica", "Todos os eventos clínicos são considerados como sintomas clínicos", "Um período pré-patogênico"], exp: "Sintomas são sensações subjetivas relatadas pelo paciente. Como disúria (dor), cefaleia e azia não podem ser medidos objetivamente sem o relato dele, são todos sintomas." },
+    { t: "1 Integralidade e Métodos", q: "Em edemas articulares agudos que impedem o movimento, qual procedimento visa aliviar a pressão e coletar material para análise diagnóstica?", a: "Aspiração articular para drenagem de líquido e análise", opts: ["Artroscopia para identificar causa", "Biópsia por agulha fina", "Aspiração articular para drenagem de líquido e análise", "Biópsia por aspiração para fins diagnósticos"], exp: "A artrocentese (aspiração) é o 'ideal' para diagnóstico de urgência em articulações, permitindo diferenciar se o líquido é inflamatório, infeccioso ou hemorrágico." },
+    { t: "1 Integralidade e Métodos", q: "Qual o racional de só realizar RX em mulheres jovens após confirmar Beta-HCG negativo?", a: "Evitar radiação ionizante devido ao risco de teratogênese em gestações iniciais", opts: ["O Beta-HCG trata a dor abdominal", "O RX é o único método sem radiação", "Evitar radiação ionizante devido ao risco de teratogênese em gestações iniciais", "O RX agrava a dor abdominal da paciente"], exp: "A radiação ionizante é sabidamente teratogênica. Na dúvida diagnóstica em mulheres em idade fértil, deve-se priorizar o USG ou garantir que não há gravidez." },
+
+    // TEMA 2
+    { t: "2 PBL: Distúrbios do Crescimento (Próstata/Atrofia)", q: "Paciente sexo feminino, transgênero, 65 anos, redesignação genital ausente, com polaciúria e incontinência. Qual a HD provável?", a: "Hiperplasia Prostática Benigna (HPB)", opts: ["Atrofia uretral feminina", "Cistite actínica", "Hiperplasia Prostática Benigna (HPB)", "Prolapso de bexiga"], exp: "Apesar da identidade de gênero, biologicamente a paciente possui próstata. Aos 65 anos, sintomas obstrutivos urinários são clássicos de HPB." },
+    { t: "2 PBL: Distúrbios do Crescimento (Próstata/Atrofia)", q: "Paciente de 37 anos apresenta oligospermia. Relatou uso de anabolizantes dos 14 aos 24 anos. Qual o diagnóstico celular?", a: "Atrofia testicular", opts: ["Atrofia testicular", "Hipertrofia muscular", "Metaplasia decidual", "Hiperplasia compensatória"], exp: "Anabolizantes inibem o eixo H-H (gonadotrofinas), retirando o estímulo trófico das células de Leydig e Sertoli, causando atrofia do órgão." },
+    { t: "2 PBL: Distúrbios do Crescimento (Próstata/Atrofia)", q: "Paciente com paraplegia apresenta úlceras em maléolo e região sacral. Estas úlceras são advindas de que?", a: "Necrose isquêmica tecidual por compressão extrínseca prolongada", opts: ["Infecção bacteriana oportunista", "Hipotrofia muscular por desuso", "Necrose isquêmica tecidual por compressão extrínseca prolongada", "Inflamação por contato químico"], exp: "A pressão contínua comprime os capilares contra o osso, impedindo a perfusão (isquemia) e levando à morte do tecido (necrose)." },
+    { t: "2 PBL: Distúrbios do Crescimento (Próstata/Atrofia)", q: "A redução da luz real gástrica de 1,2 Lt para 0,6 Lt devido a uma hérnia paraesofágica estabelece qual racional?", a: "Atrofia funcional/compressiva devido à redução do espaço físico", opts: ["Hipertrofia esofágica compensatória", "Agenesia gástrica parcial", "Atrofia funcional/compressiva devido à redução do espaço físico", "Hiperplasia gástrica reacional"], exp: "A compressão externa impede a expansão normal do estômago, levando à redução do tamanho das células (atrofia funcional)." },
+
+    // TEMA 3
+    { t: "3 Distúrbios do Crescimento I", q: "Na atrofia celular, quais mecanismos estão associados?", a: "Combinação de síntese proteica diminuída e degradação proteica aumentada", opts: ["Aumento da autofagia apenas", "Combinação de síntese proteica diminuída e degradação proteica aumentada", "Aumento da divisão celular com atipia", "Redução do número de mitocôndrias apenas"], exp: "A atrofia é um balanço negativo: a célula produz menos proteínas e degrada mais as existentes via proteassoma e lisossomos." },
+    { t: "3 Distúrbios do Crescimento I", q: "O aumento do útero na gravidez deve-se a qual processo respectivamente no miométrio?", a: "Hipertrofia de músculo liso", opts: ["Hiperplasia glandular", "Hipertrofia de músculo liso", "Atrofia e hiperplasia endotelial", "Metaplasia decidual"], exp: "Diferente do endométrio (que faz hiperplasia), o músculo miometrial cresce pelo aumento do tamanho das fibras existentes (hipertrofia) sob estímulo hormonal." },
+    { t: "3 Distúrbios do Crescimento I", q: "Paciente com panturrilha do membro engessado menor que a do membro sadio. Qual a justificativa para a atenção de um FISIOTERAPEUTA?", a: "Reverter a atrofia por desuso induzindo hipertrofia muscular compensatória", opts: ["Reverter a atrofia por desuso induzindo hipertrofia muscular compensatória", "Diminuir a força para aumentar a atrofia", "Tratar uma metaplasia cartilaginosa", "Induzir uma hiperplasia muscular definitiva"], exp: "O desuso causa atrofia. O estímulo mecânico do exercício fisioterapêutico ativa vias anabólicas que aumentam o volume das fibras (hipertrofia)." },
+    { t: "3 Distúrbios do Crescimento I", q: "Jovem de 16 anos com IMC de 30,42, sem detecção de gordura aparente e musculatura evidente. Qual a classificação correta?", a: "Sobrepeso por hipertrofia muscular", opts: ["Obesidade por hiperplasia adiposa", "Sobrepeso por hipertrofia muscular", "Hipotrofia generalizada", "Sobrepeso por hipertrofia óssea"], exp: "O peso elevado vem da massa magra. Como as fibras musculares esqueléticas não se dividem em adultos, o ganho de volume é Hipertrofia." },
+    { t: "3 Distúrbios do Crescimento I", q: "Paciente vegetariano estrito com peso de 38kg para 1,78m de altura. Qual a justificativa da adaptação celular?", a: "Atrofia generalizada para poupar energia e nutrientes essenciais", opts: ["Hiperplasia adiposa reacional", "Metaplasia decidual por falta de zinco", "Atrofia generalizada para poupar energia e nutrientes essenciais", "Hipoplasia congênita oculta"], exp: "Na desnutrição proteico-calórica severa, o organismo degrada seus próprios tecidos (músculo, gordura) para manter funções vitais, resultando em atrofia." },
+
+    // TEMA 4
+    { t: "4 Distúrbios do Crescimento II", q: "Recém-nascido com ausência de murmúrio vesicular em pulmão direito ao nascimento. Qual o motivo mais provável para este achado congênito?", a: "Hipoplasia congênita", opts: ["Atrofia pulmonar", "Hipoplasia congênita", "Agenesia pulmonar", "Neoplasia"], exp: "Hipoplasia é o desenvolvimento incompleto; o pulmão está lá, mas não se formou o suficiente para funcionar. Se estivesse ausente, seria Agenesia." },
+    { t: "4 Distúrbios do Crescimento II", q: "Ausência de comunicação intra atrial (CIA) em consulta de rotina de criança com Síndrome de Down que anteriormente tinha suspeita. Qual o motivo?", a: "Hipertrofia fisiológica ou compensatória do músculo cardíaco", opts: ["Metaplasia cardíaca", "Displasia congênita", "Hipertrofia fisiológica ou compensatória do músculo cardíaco", "Agenesia septal secundária"], exp: "Pequenos defeitos septais podem fechar espontaneamente pelo crescimento (hipertrofia e proliferação) do tecido miocárdico vizinho." },
+    { t: "4 Distúrbios do Crescimento II", q: "Paciente de 18 anos com metrorragia intensa. O hemograma mostra anemia importante. Qual adaptação a medula óssea deve fazer?", a: "Hiperplasia compensatória", opts: ["Atrofia medular", "Hipertrofia compensatória", "Hiperplasia compensatória", "Hipoplasia reacional"], exp: "A medula óssea aumenta o número de precursores eritroides (proliferação celular) para repor as hemácias perdidas, configurando hiperplasia." },
+    { t: "4 Distúrbios do Crescimento II", q: "Paciente senil de 89 anos com perda de 26 cm de estatura e perda de massa óssea. O que justifica esta condição?", a: "Atrofia óssea (osteoporose senil)", opts: ["Hipoplasia senil", "Atrofia muscular isolada", "Atrofia óssea (osteoporose senil)", "Hipertrofia muscular e atrofia óssea"], exp: "A osteoporose é a atrofia do tecido ósseo (perda de massa celular e matriz), comum no envelhecimento." },
+    { t: "4 Distúrbios do Crescimento II", q: "Criança de 5 anos com escassez de linfonodos em RX contrastado e infecções de repetição. O que justifica?", a: "Hipoplasia linfática", opts: ["Atrofia dos linfonodos", "Hipoplasia linfática", "Hipertrofia linfoide", "Metaplasia escamosa linfática"], exp: "Se a escassez é desde o nascimento, trata-se de uma falha no desenvolvimento (hipoplasia), comum em imunodeficiências primárias." },
+    { t: "4 Distúrbios do Crescimento II", q: "Qual a diferença entre Hipoplasia e Atrofia?", a: "Hipoplasia é desenvolvimento incompleto; Atrofia é regressão de órgão já formado", opts: ["Atrofia é congênita; Hipoplasia é adquirida", "Hipoplasia é desenvolvimento incompleto; Atrofia é regressão de órgão já formado", "São sinônimos absolutos", "Hipoplasia só ocorre em músculos"], exp: "A distinção é temporal: o hipoplásico nunca foi completo; o atrófico já foi normal e encolheu." },
+
+    // TEMA 5
+    { t: "5 Metaplasia e Displasia", q: "O esôfago de Barrett é uma condição patológica caracterizada pela substituição do epitélio escamoso por:", a: "Epitélio colunar especializado do tipo intestinal", opts: ["Epitélio de transição", "Epitélio colunar especializado do tipo intestinal", "Células musculares lisas", "Epitélio queratinizado"], exp: "Em resposta ao ácido (refluxo), as células-tronco do esôfago mudam sua diferenciação para produzir epitélio colunar, que protege melhor contra o baixo pH." },
+    { t: "5 Metaplasia e Displasia", q: "Na neoplasia intraepitelial cervical grau I (NIC I), o que ocorre?", a: "Desordenação nas camadas basais e discreto aumento nuclear", opts: ["Carcinoma invasivo de estroma", "Desordenação nas camadas basais e discreto aumento nuclear", "Metaplasia de células caliciformes", "Perda total da estratificação epitelial"], exp: "O NIC I (displasia leve) afeta apenas o terço inferior do epitélio cervical, apresentando atipias celulares leves." },
+    { t: "5 Metaplasia e Displasia", q: "Assinale a alternativa INCORRETA sobre o NIC 3 (Carcinoma in situ):", a: "Deve ser realizada cauterização química com ácido tricloroacético", opts: ["É uma lesão de alto risco", "Deve ser realizada cauterização química com ácido tricloroacético", "É sinônimo de lesão cervical in situ", "O caminho de abordagem é a conização"], exp: "Cauterização química é para lesões benignas ou de baixo grau (NIC 1). NIC 3 exige procedimento cirúrgico (conização ou CAF) devido ao alto risco de invasão." },
+    { t: "5 Metaplasia e Displasia", q: "Dentre as causas comuns das metaplasias, qual NÃO é coerente?", a: "Agressão mecânica de curta duração", opts: ["Agressão mecânica de curta duração", "Ação repetida de calor", "Substância química crônica", "Irritação inflamatória prolongada"], exp: "A metaplasia requer cronicidade para que as células-tronco sejam reprogramadas. Agressões curtas causam lesão aguda ou morte, mas não mudança de fenótipo." },
+    { t: "5 Metaplasia e Displasia", q: "Paciente tabagista de longa data apresenta substituição do epitélio respiratório ciliar por células pavimentosas. Como se chama esta lesão?", a: "Metaplasia escamosa", opts: ["Displasia de alto risco", "Hipotrofia glandular", "Metaplasia escamosa", "Atrofia decidual"], exp: "O epitélio colunar ciliado vira escamoso (pavimentoso) para resistir à fumaça. O prejuízo é a perda dos cílios e do transporte de muco." },
+    { t: "5 Metaplasia e Displasia", q: "O laudo histopatológico com presença de COILÓCITOS no colo uterino indica:", a: "Marca histológica da infecção por HPV", opts: ["Invasão estromal maligna", "Marca histológica da infecção por HPV", "Infecção por Gardnerella", "Metaplasia óssea cervical"], exp: "Coilócitos são células epiteliais com núcleo 'encolhido' e halo claro perinuclear, típicas do efeito citopático do vírus HPV." },
+
+    // TEMA 6
+    { t: "6 Patologia celular II", q: "Sobre necrose, assinale a CORRETA:", a: "Necrose de liquefação é comum em abscessos e no SNC", opts: ["Necrose de coagulação é comum na tuberculose", "Cariólise é a fragmentação do núcleo", "Necrose de liquefação é comum em abscessos e no SNC", "Esteatonecrose ocorre em cartilagens"], exp: "O SNC liquefaz-se rapidamente por ser rico em lipídios e pobre em proteínas estruturais. Abscessos liquefazem pela ação enzimática de neutrófilos." },
+    { t: "6 Patologia celular II", q: "Qual processo patológico explica depósitos de cálcio em válvulas cardíacas envelhecidas de pacientes com cálcio sanguíneo normal?", a: "Calcificação distrófica", opts: ["Amiloidose", "Calcificação distrófica", "Calcificação metastática", "Lipidose"], exp: "Distrófica ocorre em tecidos mortos ou degenerados com calcemia normal. Metastática ocorre em tecidos sadios por hipercalcemia." },
+    { t: "6 Patologia celular II", q: "Sobre os mecanismos de lesão celular, assinale a sequência (V/F): \nI. Aumento de Ca citosólico ativa fosfolipases.\nII. Depleção de ATP aumenta o pH intracelular.\nIII. Xantina oxidase dificulta radicais livres.", a: "V - F - F", opts: ["V - V - V", "V - F - F", "F - F - V", "V - V - F"], exp: "A falta de ATP gera ácido lático, que DIMINUI o pH (acidose). A xantina oxidase GERA radicais livres na reperfusão." },
+    { t: "6 Patologia celular II", q: "Diferente da necrose, na Apoptose:", a: "A célula fragmenta-se em corpos apoptóticos endocitados sem inflamação", opts: ["Ocorre ruptura de membrana e autólise", "A célula fragmenta-se em corpos apoptóticos endocitados sem inflamação", "Há intensa reação inflamatória local", "O núcleo sempre sofre picnose"], exp: "A apoptose é silenciosa; a membrana permanece íntegra até a fagocitose, evitando o extravasamento de enzimas e inflamação." },
+    { t: "6 Patologia celular II", q: "O sequestro de organelas para digestão lisossômica em estados de caquexia define o processo de:", a: "Autofagia", opts: ["Envelhecimento", "Apoptose", "Autofagia", "Cariorrexe"], exp: "A autofagia permite que a célula 'se coma' para obter nutrientes básicos em situações de privação extrema." },
+    { t: "6 Patologia celular II", q: "A lesão de isquemia-reperfusão pode ser percebida pela elevação de quais marcadores?", a: "Desidrogenase lática, troponina e CKMB", opts: ["Hemoglobina e hematócrito", "Desidrogenase lática, troponina e CKMB", "Ureia e ácido úrico", "PCR e VHS apenas"], exp: "São enzimas e proteínas intracelulares que extravasam para o sangue quando a membrana do cardiomiócito é destruída." },
+    { t: "6 Patologia celular II", q: "A tríade 'Febre, dor em panturrilhas e exposição a águas de enchente' sugere:", a: "Leptospirose", opts: ["Dengue benigna", "Pneumonia", "Gastroenterocolite", "Leptospirose"], exp: "O contato com águas contaminadas por urina de rato (Leptospira) associado à mialgia intensa em panturrilhas é clássico." },
+    { t: "6 Patologia celular II", q: "Sobre metabolismo em hipoxia: A insuficiência cardíaca reduz oxigênio, elevando NADH2/FADH2. Isso causa qual alteração hepática?", a: "Esteatose hepática por aumento de acetil Coenzima A", opts: ["Hepatite viral reacional", "Esteatose hepática por aumento de acetil Coenzima A", "Cirrose biliar primária", "Hipotrofia hepática generalizada"], exp: "A falta de O2 redireciona o metabolismo para síntese de ácidos graxos e triglicerídeos, acumulando gordura no fígado (esteatose)." },
+    { t: "6 Patologia celular II", q: "História natural da doença hepática alcoólica crônica segue qual sequência?", a: "Esteatose -> Esteatite -> Fibrose -> Cirrose", opts: ["Esteatite -> Esteatose -> Cura", "Esteatose -> Esteatite -> Fibrose -> Cirrose", "Apenas infiltração glicogênica", "Hipotrofia -> Fibrose"], exp: "O álcool causa gordura (esteatose), inflamação (esteatite), cicatrização (fibrose) e desestruturação total (cirrose)." },
+    { t: "6 Patologia celular II", q: "Paresia em mão de trabalhador de frigorífico que secciona 50kg de legumes/dia sugere:", a: "LER/DORT por lesão de repetição", opts: ["Agressão mecânica aguda", "Ação repetida de calor", "Ação de substância química", "LER/DORT por lesão de repetição"], exp: "Movimentos repetitivos com força e postura inadequada lesionam tecidos e nervos (Síndrome do Túnel do Carpo, por exemplo)." },
+    { t: "6 Patologia celular II", q: "Paciente diabético com lesão fétida, aberta e cianose no pododáctilo (dedo do pé). Diagnóstico?", a: "Gangrena", opts: ["Esteatonecrose", "Necrose caseosa", "Gangrena", "Necrose por coagulação pura"], exp: "Gangrena é a necrose de coagulação (isquêmica) complicada por infecção bacteriana liquefativa e decomposição." },
+    { t: "6 Patologia celular II", q: "Associe: Hematêmese em paciente cirrótico com varizes de esôfago ocorre por qual mecanismo?", a: "Rexe", opts: ["Diabrose", "Diapedese", "Rexe", "Cariólise"], exp: "Rexe é a ruptura mecânica da parede do vaso devido à alta pressão (hipertensão portal)." },
+    { t: "6 Patologia celular II", q: "Associe: Melena em paciente com úlcera gástrica ocorre por qual mecanismo?", a: "Diabrose", opts: ["Rexe", "Diabrose", "Diapedese", "Autólise"], exp: "Diabrose é a corrosão da parede vascular por um agente externo (neste caso, o ácido gástrico e o processo inflamatório da úlcera)." },
+    { t: "6 Patologia celular II", q: "Associe: Gengivorragia em paciente hemofílico ou petéquias ocorrem por:", a: "Diapedese", opts: ["Rexe", "Diabrose", "Diapedese", "Necrose"], exp: "Diapedese é a passagem de elementos do sangue (hemácias) através das paredes íntegras de capilares e vênulas." },
+
+    // TEMA 7
+    { t: "7 PBL: Oncopatologias Dermatológicas e Uterinas", q: "O câncer do colo do útero demora muitos anos para se desenvolver. Qual a principal etiologia?", a: "Infecção pelo HPV (Vírus do Papiloma Humano)", opts: ["Uso de anticoncepcionais", "Infecção pelo HPV (Vírus do Papiloma Humano)", "Trauma mecânico repetido", "Herança genética pura"], exp: "O HPV é o agente iniciador necessário para a maioria dos carcinomas cervicais; a prevenção é via vacina e preventivo." },
+    { t: "7 PBL: Oncopatologias Dermatológicas e Uterinas", q: "Qual o nexo causal do melanoma em trabalhador rural há 24 anos?", a: "Exposição solar crônica (radiação UV)", opts: ["Contato com agrotóxicos", "Exposição solar crônica (radiação UV)", "DORT crônica", "Consumo de maniçoba"], exp: "A radiação UV causa danos diretos ao DNA dos melanócitos (mutações), sendo o principal fator de risco para o melanoma." },
+    { t: "7 PBL: Oncopatologias Dermatológicas e Uterinas", q: "O estadiamento T1N2Mx para melanoma reflete:", a: "Tumor pequeno com comprometimento de linfonodos regionais", opts: ["Tumor grande sem metástase", "Tumor benigno", "Tumor pequeno com comprometimento de linfonodos regionais", "Cura clínica"], exp: "T1 (pequeno), N2 (linfonodos positivos), Mx (metástase à distância não avaliada)." },
+    { t: "7 PBL: Oncopatologias Dermatológicas e Uterinas", q: "Febre, dor retro-orbital e hipotensão diastólica em criança residente em área de criadouros de mosquitos. Conduta?", a: "Hospitalizar para confirmar Dengue Grave e realizar coagulograma", opts: ["Manter repouso em casa", "Tratar com anti-histamínico", "Hospitalizar para confirmar Dengue Grave e realizar coagulograma", "Apenas hidratar via oral"], exp: "Hipotensão e mal-estar são sinais de alarme na Dengue, indicando risco de choque e necessidade de suporte hospitalar." },
+    { t: "7 PBL: Oncopatologias Dermatológicas e Uterinas", q: "O diagnóstico de 'Adenocarcinoma moderadamente diferenciado' no intestino com focos no pulmão indica:", a: "Metástase via hematogênica", opts: ["Tumor benigno metastático", "Metástase via hematogênica", "Apenas inflamação pulmonar", "Dois cânceres primários distintos"], exp: "Adenocarcinomas intestinais usam a via sanguínea (hematogênica) para colonizar o pulmão e fígado." },
+
+    // TEMA 8
+    { t: "8 Neoplasias pressupostos básicos", q: "Ao encontrar um tumor secundário (ex: massa no fígado vinda do reto), extrapola-se que ele é maligno porque tem capacidade de produzir:", a: "Metaloproteinases que digerem a MEC adjacente", opts: ["Proteínas de adesão (caderinas)", "Metaloproteinases que digerem a MEC adjacente", "Muco protetor", "Queratina densa"], exp: "Para metastatizar, a célula maligna precisa 'comer' a matriz extracelular (MEC) usando enzimas como as metaloproteinases." },
+    { t: "8 Neoplasias pressupostos básicos", q: "Células tumorais MALIGNAS perdem capacidade de coesão porque reduzem os níveis de:", a: "Caderina", opts: ["Mieloperoxidase", "Caderina", "Laminina", "Fibronectina"], exp: "A E-caderina mantém as células epiteliais unidas. Sua perda permite que as células se soltem e invadam tecidos (transição epitélio-mesenquimal)." },
+    { t: "8 Neoplasias pressupostos básicos", q: "O dobramento incorreto e acúmulo de proteína beta-amiloide e Tau no cérebro causa:", a: "Doença de Alzheimer", opts: ["Parkinson", "Esclerose múltipla", "Doença de Alzheimer", "Mieloparesia espástica"], exp: "As placas senis (beta-amiloide) e emaranhados neurofibrilares (Tau) causam a morte neuronal progressiva típica do Alzheimer." },
+    { t: "8 Neoplasias pressupostos básicos", q: "Tumores benignos (como o adenoma de ovário) são caracterizados por:", a: "Crescimento expansivo, bem delimitado e ausência de metástase", opts: ["Capacidade infiltrativa", "Crescimento expansivo, bem delimitado e ausência de metástase", "Metástase linfonodal rápida", "Cápsula inaparente"], exp: "O tumor benigno 'empurra' os vizinhos mas não os invade; geralmente é cercado por uma cápsula fibrosa." },
+    { t: "8 Neoplasias pressupostos básicos", q: "Quais os parâmetros da TÉTRADE do comportamento biológico tumoral?", a: "Diferenciação, crescimento, invasão local e metástase", opts: ["Tamanho, cor, peso e forma", "Diferenciação, crescimento, invasão local e metástase", "Origem, sintomas, cura e morte", "Genética, idade, sexo e raça"], exp: "Estes quatro pilares definem se um tumor é benigno ou maligno e qual o seu estadiamento." },
+    { t: "8 Neoplasias pressupostos básicos", q: "O vírus Epstein-Barr (EBV) entra nos Linfócitos B e age como mitógeno via qual receptor?", a: "CD21", opts: ["CD4", "CD8", "CD21", "GLUT-1"], exp: "O EBV usa o receptor CD21 (receptor de complemento) para infectar células B, podendo levar a linfomas em imunossuprimidos." },
+    { t: "8 Neoplasias pressupostos básicos", q: "Qual a relação entre Anilina e câncer?", a: "É um promotor químico de câncer de BEXIGA via metabolismo glicoronidase", opts: ["Causa câncer renal por radiação", "É um promotor químico de câncer de BEXIGA via metabolismo glicoronidase", "Induz câncer de pulmão agudo", "Não tem relação com câncer"], exp: "A anilina é metabolizada no fígado e seus produtos, ao serem concentrados na bexiga, tornam-se carcinogênicos após ação enzimática local." },
+    { t: "8 Neoplasias pressupostos básicos", q: "Ingesta de alimentos defumados (como maniçoba) expõe a qual agente carcinogênico?", a: "Hidrocarbonetos Aromáticos Policíclicos (HAPs)", opts: ["Lipídios saturados isolados", "Hidrocarbonetos Aromáticos Policíclicos (HAPs)", "Ácido cianídrico puro", "Excesso de cloreto de sódio"], exp: "A fumaça da defumação contém benzopirenos e outros HAPs, que são potentes iniciadores tumorais para o trato gastrointestinal." },
+    { t: "8 Neoplasias pressupostos básicos", q: "O AAS em baixa dosagem (100mg) tem efeito anti-agregante plaquetário porque:", a: "Inibe a COX-1 reduzindo o Tromboxano A2 (agregante)", opts: ["Aumenta o Tromboxano", "Aumenta a síntese de vitamina K", "Inibe a COX-1 reduzindo o Tromboxano A2 (agregante)", "Dilui o sangue mecanicamente"], exp: "O Tromboxano A2 é o sinalizador que faz as plaquetas grudarem. Inibi-lo previne eventos trombóticos (IAM/AVC)." },
+    { t: "8 Neoplasias pressupostos básicos", q: "Quais tumores malignos terminam em 'oma' (exceções à regra)?", a: "Melanoma, Linfoma e Mesotelioma", opts: ["Adenoma, Fibroma e Lipoma", "Melanoma, Linfoma e Mesotelioma", "Carcinoma e Sarcoma", "Cistoadenoma apenas"], exp: "Tradicionalmente 'oma' é benigno, mas estes três são exemplos clássicos de neoplasias agressivas que mantêm o sufixo histórico." },
+    { t: "8 Neoplasias pressupostos básicos", q: "O HTLV-1 está associado a qual câncer?", a: "ATL (Leucemia/Linfoma T do Adulto)", opts: ["Linfoma B de Burkitt", "ATL (Leucemia/Linfoma T do Adulto)", "Carcinoma basocelular", "Adenocarcinoma gástrico"], exp: "O HTLV-1 é um oncovírus que infecta linfócitos T. Embora a maioria seja assintomática, uma pequena parte desenvolve ATL ou a mielopatia HAM/TSP." },
+    { t: "8 Neoplasias pressupostos básicos", q: "As drogas quimioterápicas (como a Capecitabina) causam alopecia e diarreia porque:", a: "Atacam preferencialmente células lábeis com alta taxa de divisão", opts: ["São tóxicas apenas para o fígado", "Atacam preferencialmente células lábeis com alta taxa de divisão", "São absorvidas apenas pelo cabelo", "Causam atrofia muscular por desuso"], exp: "A quimioterapia não distingue célula tumoral de célula saudável 'lábil' (bulbo capilar, mucosa intestinal). Por isso, tecidos que se renovam rápido sofrem mais efeitos colaterais." }
+];
+
+let currentIndex = 0;
+let score = 0;
+let answered = false;
+
+const qText = document.getElementById('q-text');
+const optionsBox = document.getElementById('options-box');
+const feedbackBox = document.getElementById('feedback-box');
+const fbStatus = document.getElementById('fb-status');
+const fbText = document.getElementById('fb-text');
+const btnNext = document.getElementById('btn-next');
+const scoreDisplay = document.getElementById('score-display');
+const progBar = document.getElementById('prog-bar');
+const qCounter = document.getElementById('q-counter');
+const temaTag = document.getElementById('tema-tag');
+
+function initQuiz() {
+    renderQuestion();
+}
+
+function renderQuestion() {
+    answered = false;
+    const currentQ = Q[currentIndex];
+    
+    // UI Updates
+    qCounter.innerText = `Questão ${currentIndex + 1}/${Q.length}`;
+    temaTag.innerText = currentQ.t;
+    qText.innerText = currentQ.q;
+    progBar.style.width = `${((currentIndex) / Q.length) * 100}%`;
+    feedbackBox.className = 'feedback';
+    btnNext.style.display = 'none';
+    
+    optionsBox.innerHTML = '';
+    
+    // Render Options
+    currentQ.opts.forEach((opt, i) => {
+        const div = document.createElement('div');
+        div.className = 'opt';
+        div.innerHTML = `<span class="opt-letter">${L[i]}</span><span>${opt}</span>`;
+        div.onclick = () => checkAnswer(opt, div);
+        optionsBox.appendChild(div);
+    });
+}
+
+function checkAnswer(selected, element) {
+    if (answered) return;
+    answered = true;
+    
+    const currentQ = Q[currentIndex];
+    const isCorrect = (selected === currentQ.a);
+    
+    if (isCorrect) {
+        score++;
+        element.classList.add('correct');
+        fbStatus.innerText = "✓ Resposta Correta!";
+        fbStatus.style.color = "#4caf50";
+        feedbackBox.classList.add('show', 'ok');
+    } else {
+        element.classList.add('wrong');
+        fbStatus.innerText = "✗ Resposta Incorreta";
+        fbStatus.style.color = "#f44336";
+        feedbackBox.classList.add('show', 'fail');
+        
+        // Highlight correct
+        Array.from(optionsBox.children).forEach(child => {
+            if (child.innerText.substring(2) === currentQ.a) {
+                child.classList.add('correct');
+            } else if (child !== element) {
+                child.classList.add('dimmed');
+            }
+        });
+    }
+    
+    fbText.innerHTML = `<strong>Resolução Comentada:</strong><br>${currentQ.exp}`;
+    scoreDisplay.innerText = `Acertos: ${score}`;
+    btnNext.style.display = 'block';
+    
+    if (currentIndex === Q.length - 1) {
+        btnNext.innerText = "Ver Resultado Final";
+    }
+}
+
+function handleNext() {
+    if (currentIndex < Q.length - 1) {
+        currentIndex++;
+        renderQuestion();
+        window.scrollTo(0,0);
+    } else {
+        showFinalResult();
+    }
+}
+
+function showFinalResult() {
+    document.getElementById('quiz-container').classList.add('hidden');
+    const screen = document.getElementById('result-screen');
+    screen.classList.remove('hidden');
+    
+    document.getElementById('res-ok').innerText = score;
+    document.getElementById('res-total').innerText = Q.length;
+    const pct = Math.round((score / Q.length) * 100);
+    document.getElementById('res-pct').innerText = `${pct}%`;
+}
+
+initQuiz();
+</script>
+
+</body>
+</html>
